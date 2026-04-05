@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Регистрация — inVision U</title>
+  <link rel="stylesheet" href="/portal/theme.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="header">
+      <a class="brand" href="/"><span class="brand-badge"></span><span class="brand-text">inVision U</span></a>
+      <nav class="nav-actions">
+        <a class="btn-ghost" href="/">Главная</a>
+        <a class="btn-secondary" href="/portal/login.html">Войти</a>
+      </nav>
+    </header>
+  </div>
+
+  <main class="auth-shell">
+    <section class="panel auth-card">
+      <span class="eyebrow"><span class="dot"></span> Регистрация абитуриента</span>
+      <h1 class="auth-title">Регистрация</h1>
+      <p class="auth-sub">Только для абитуриентов. Для входа комиссии используйте страницу входа.</p>
+
+      <!-- Шаг 1: ввод почты и отправка кода -->
+      <div id="step1">
+        <div class="field">
+          <label for="email_verify">Почта</label>
+          <input class="input" id="email_verify" type="email" placeholder="your@email.com" required>
+        </div>
+        <button id="sendCodeBtn" class="btn" style="width:100%" type="button">Получить код подтверждения</button>
+        <div class="msg" id="msg_step1"></div>
+      </div>
+
+      <!-- Шаг 2: ввод кода из письма -->
+      <div id="step2" style="display:none">
+        <p class="auth-sub" style="margin-bottom:12px">Введите 6-значный код, отправленный на <b id="emailDisplay"></b></p>
+        <div class="field">
+          <label for="code_input">Код подтверждения</label>
+          <input class="input" id="code_input" maxlength="6" placeholder="123456" style="letter-spacing:4px;font-size:1.3rem;text-align:center">
+        </div>
+        <button id="verifyCodeBtn" class="btn" style="width:100%" type="button">Подтвердить код</button>
+        <button id="resendCodeBtn" class="btn-ghost" style="width:100%;margin-top:8px" type="button">Отправить код повторно</button>
+        <div class="msg" id="msg_step2"></div>
+      </div>
+
+      <!-- Шаг 3: заполнение данных аккаунта -->
+      <div id="step3" style="display:none">
+        <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:.9rem;color:#166534">
+          Почта подтверждена
+        </div>
+        <form id="registerForm">
+          <div class="field">
+            <label for="full_name">ФИО</label>
+            <input class="input" id="full_name" required>
+          </div>
+          <div class="field">
+            <label for="phone">Номер телефона</label>
+            <input class="input" id="phone" required>
+          </div>
+          <div class="field">
+            <label>Почта</label>
+            <input class="input" id="email_readonly" type="email" disabled>
+          </div>
+          <div class="field">
+            <label for="password">Пароль</label>
+            <div class="password-wrap">
+              <input class="input" id="password" type="password" minlength="6" required>
+              <button class="eye-btn" type="button" id="togglePassword" aria-label="Показать пароль">&#128065;</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="confirm_password">Повтори пароль</label>
+            <div class="password-wrap">
+              <input class="input" id="confirm_password" type="password" minlength="6" required>
+              <button class="eye-btn" type="button" id="toggleConfirmPassword" aria-label="Показать пароль">&#128065;</button>
+            </div>
+          </div>
+          <button id="submitBtn" class="btn" style="width:100%" type="submit">Создать аккаунт</button>
+        </form>
+        <div class="msg" id="msg_step3"></div>
+      </div>
+
+      <div class="footer-note" style="margin-top:16px">Уже есть аккаунт? <a href="/portal/login.html">Перейти ко входу</a>.</div>
+    </section>
+  </main>
+
+<script>
+let verifiedEmail = '';
+const $ = id => document.getElementById(id);
+
+function showMsg(id, text, type) {
+  const el = $(id);
+  el.className = 'msg ' + (type === 'error' ? 'error' : 'ok');
+  el.textContent = text;
+}
+
+$('sendCodeBtn').addEventListener('click', async () => {
+  const email = $('email_verify').value.trim();
+  if (!email) { showMsg('msg_step1', 'Введите почту', 'error'); return; }
+  $('sendCodeBtn').disabled = true;
+  $('sendCodeBtn').textContent = 'Отправка...';
+  try {
+    const r = await fetch('/api/auth/send-code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { showMsg('msg_step1', d.detail || 'Ошибка отправки', 'error'); return; }
+    // dev_code присутствует только если SMTP не настроен
+    const hint = d.dev_code ? ` (код: ${d.dev_code})` : '';
+    showMsg('msg_step1', 'Код отправлен на вашу почту.' + hint, 'ok');
+    $('emailDisplay').textContent = email;
+    verifiedEmail = email;
+    $('step1').style.display = 'none';
+    $('step2').style.display = 'block';
+  } catch (e) {
+    showMsg('msg_step1', 'Ошибка сети', 'error');
+  } finally {
+    $('sendCodeBtn').disabled = false;
+    $('sendCodeBtn').textContent = 'Получить код подтверждения';
+  }
+});
+
+$('verifyCodeBtn').addEventListener('click', async () => {
+  const code = $('code_input').value.trim();
+  if (code.length < 6) { showMsg('msg_step2', 'Введите 6-значный код', 'error'); return; }
+  $('verifyCodeBtn').disabled = true;
+  $('verifyCodeBtn').textContent = 'Проверка...';
+  try {
+    const r = await fetch('/api/auth/verify-code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: verifiedEmail, code }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { showMsg('msg_step2', d.detail || 'Неверный код', 'error'); return; }
+    $('step2').style.display = 'none';
+    $('step3').style.display = 'block';
+    $('email_readonly').value = verifiedEmail;
+  } catch (e) {
+    showMsg('msg_step2', 'Ошибка сети', 'error');
+  } finally {
+    $('verifyCodeBtn').disabled = false;
+    $('verifyCodeBtn').textContent = 'Подтвердить код';
+  }
+});
+
+$('resendCodeBtn').addEventListener('click', () => {
+  $('step2').style.display = 'none';
+  $('step1').style.display = 'block';
+  showMsg('msg_step1', 'Введите почту для повторной отправки кода', 'ok');
+});
+
+const password = $('password'), confirmPassword = $('confirm_password');
+$('togglePassword').addEventListener('click', () => { password.type = password.type === 'password' ? 'text' : 'password'; });
+$('toggleConfirmPassword').addEventListener('click', () => { confirmPassword.type = confirmPassword.type === 'password' ? 'text' : 'password'; });
+
+$('registerForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (password.value !== confirmPassword.value) { showMsg('msg_step3', 'Пароли не совпадают', 'error'); return; }
+  $('submitBtn').disabled = true;
+  $('submitBtn').textContent = 'Регистрация...';
+  try {
+    const r = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        full_name: $('full_name').value.trim(),
+        phone: $('phone').value.trim(),
+        email: verifiedEmail,
+        password: password.value,
+        confirm_password: confirmPassword.value,
+      }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { showMsg('msg_step3', d.detail || 'Не удалось зарегистрироваться', 'error'); return; }
+    showMsg('msg_step3', 'Регистрация успешна! Сейчас откроется вход.', 'ok');
+    setTimeout(() => window.location.href = '/portal/login.html', 900);
+  } catch (e) {
+    showMsg('msg_step3', 'Ошибка сети. Проверь, что сервер запущен.', 'error');
+  } finally {
+    $('submitBtn').disabled = false;
+    $('submitBtn').textContent = 'Создать аккаунт';
+  }
+});
+</script>
+</body>
+</html>

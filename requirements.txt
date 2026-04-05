@@ -1,0 +1,44 @@
+# inVision U — Python dependencies
+# Install: pip install -r requirements.txt
+
+# ── Web framework ──────────────────────────────────────────────────────
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
+python-multipart>=0.0.9        # required for UploadFile / file uploads
+
+# ── Data validation ────────────────────────────────────────────────────
+pydantic>=2.6.0
+
+# ── HTTP client (AI adapter, health checks) ────────────────────────────
+httpx>=0.27.0
+
+# ── AI model inference (loads Mistral-7B GGUF) ─────────────────────────
+# Install AFTER training. Requires C++ compiler on Linux/Mac.
+# Windows: use pre-built wheel from https://github.com/abetlen/llama-cpp-python/releases
+llama-cpp-python>=0.2.56
+
+# ── Whisper transcription (local, offline) ─────────────────────────────
+openai-whisper>=20231117
+ffmpeg-python>=0.2.0           # ffmpeg must also be installed on OS:
+                               #   Ubuntu: sudo apt install ffmpeg
+                               #   Mac:    brew install ffmpeg
+                               #   Windows: https://ffmpeg.org/download.html
+
+# ── AI model training (step2_train.py only — needs GPU) ────────────────
+# Install separately on the training machine:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu121
+#   pip install unsloth datasets trl transformers accelerate bitsandbytes
+# Not listed here to avoid forcing GPU deps on CPU-only inference machines.
+
+# ── Utilities ──────────────────────────────────────────────────────────
+python-dateutil>=2.9.0
+
+openpyxl
+fastapi
+uvicorn
+python-multipart
+jinja2
+pydantic[email]
+httpx
+imageio-ffmpeg
+openai-whisper

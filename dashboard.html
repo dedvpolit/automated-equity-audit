@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>inVision U — Admissions Dashboard</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f4f1;--s:#fff;--s2:#f1efe8;--bd:#d3d1c7;
+  --t:#1a1a18;--t2:#5f5e5a;--t3:#888780;
+  --blue:#185FA5;--bbg:#e6f1fb;--bbd:#b5d4f4;
+  --green:#27500A;--gbg:#eaf3de;--gbd:#c0dd97;
+  --amber:#633806;--abg:#faeeda;--abd:#fac775;
+  --orange:#854F0B;--obg:#faeeda;--obd:#EF9F27;
+  --red:#A32D2D;--rbg:#fcebeb;--rbd:#f09595;
+  --radius:10px;--radius-sm:6px;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--t);font-size:14px;line-height:1.5}
+
+/* Layout */
+header{background:var(--s);border-bottom:1px solid var(--bd);padding:0 24px;height:52px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-mark{width:28px;height:28px;background:#1a1a18;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:600;flex-shrink:0}
+.logo-title{font-size:14px;font-weight:600}
+.logo-sub{font-size:11px;color:var(--t3)}
+.ai-badge{font-size:11px;padding:3px 10px;border-radius:20px;border:1px solid var(--bd);color:var(--t2)}
+.ai-badge.neural{background:var(--gbg);color:var(--green);border-color:var(--gbd)}
+
+.layout{display:grid;grid-template-columns:260px 1fr;min-height:calc(100vh - 52px)}
+.sidebar{background:var(--s);border-right:1px solid var(--bd);padding:16px 0;overflow-y:auto}
+.main{padding:20px;overflow-y:auto}
+
+/* Sidebar */
+.sidebar-section{padding:0 16px;margin-bottom:20px}
+.sidebar-label{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--t3);margin-bottom:8px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stat-card{background:var(--s2);border-radius:var(--radius-sm);padding:8px 10px;text-align:center}
+.stat-num{font-size:20px;font-weight:500;font-family:monospace}
+.stat-lbl{font-size:10px;color:var(--t3);margin-top:1px}
+.filter-group{margin-bottom:12px}
+.filter-label{font-size:11px;color:var(--t2);margin-bottom:5px}
+.filter-btn{display:block;width:100%;text-align:left;padding:7px 10px;border-radius:var(--radius-sm);background:transparent;border:none;color:var(--t2);font-size:13px;cursor:pointer;font-family:inherit}
+.filter-btn:hover{background:var(--s2);color:var(--t)}
+.filter-btn.active{background:var(--bbg);color:var(--blue);font-weight:500}
+.filter-btn .count{float:right;font-size:11px;color:var(--t3)}
+.filter-btn.active .count{color:var(--blue)}
+.search-input{width:100%;padding:7px 10px;border:1px solid var(--bd);border-radius:var(--radius-sm);background:var(--s2);font-size:13px;color:var(--t);outline:none;font-family:inherit}
+.search-input:focus{border-color:#888}
+
+/* Candidate list */
+.list-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.list-title{font-size:15px;font-weight:500}
+.list-sub{font-size:12px;color:var(--t3)}
+.candidate-card{background:var(--s);border:1px solid var(--bd);border-radius:var(--radius);padding:16px 18px;margin-bottom:8px;cursor:pointer;transition:border-color .15s}
+.candidate-card:hover{border-color:#aaa}
+.candidate-card.selected{border-color:var(--blue);border-width:1.5px}
+.cand-row1{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cand-id{font-size:13px;font-weight:500;font-family:monospace}
+.cand-score{font-size:22px;font-weight:500;font-family:monospace}
+.rec-pill{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:500}
+.pill-strong_admit{background:var(--gbg);color:var(--green);border:1px solid var(--gbd)}
+.pill-admit{background:#e1f5ee;color:#085041;border:1px solid #9fe1cb}
+.pill-waitlist{background:var(--abg);color:var(--amber);border:1px solid var(--abd)}
+.pill-review{background:var(--obg);color:var(--orange);border:1px solid var(--obd)}
+.pill-decline{background:var(--rbg);color:var(--red);border:1px solid var(--rbd)}
+.cand-bars{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.mini-bar-wrap{font-size:10px;color:var(--t3)}
+.mini-bar-label{margin-bottom:2px}
+.mini-track{height:3px;background:var(--s2);border-radius:2px;overflow:hidden}
+.mini-fill{height:100%;border-radius:2px}
+.cand-tags{display:flex;gap:4px;flex-wrap:wrap}
+.ctag{font-size:11px;padding:2px 7px;border-radius:20px;background:var(--s2);color:var(--t2);border:1px solid var(--bd)}
+.risk-tag{background:var(--rbg);color:var(--red);border-color:var(--rbd)}
+.warn-tag{background:var(--abg);color:var(--amber);border-color:var(--abd)}
+
+/* Detail panel */
+.detail-panel{background:var(--s);border:1px solid var(--bd);border-radius:var(--radius);padding:20px 22px;margin-bottom:12px}
+.detail-title{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--t3);margin-bottom:14px}
+.overall-row{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
+.big-score{font-size:48px;font-weight:500;line-height:1;font-family:monospace}
+.narrative-box{background:var(--s2);border-left:3px solid var(--bd);border-radius:0 var(--radius-sm) var(--radius-sm) 0;padding:10px 12px;font-size:12px;color:var(--t2);line-height:1.7;margin-bottom:14px}
+
+/* Factor bars */
+.factor-item{padding:14px 0;border-bottom:1px solid var(--s2)}
+.factor-item:last-child{border-bottom:none}
+.factor-top{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:3px}
+.factor-name{font-size:13px;font-weight:500}
+.factor-wt{font-size:11px;color:var(--t3);margin-left:5px}
+.factor-nums{display:flex;gap:12px;align-items:baseline}
+.f-raw{font-size:14px;font-weight:500;font-family:monospace}
+.f-raw em{font-style:normal;font-size:10px;font-weight:400;color:var(--t3);margin-left:1px}
+.f-wtd{font-size:11px;color:var(--t3);font-family:monospace}
+.factor-bar{height:5px;background:var(--s2);border-radius:3px;margin:8px 0 6px;overflow:hidden}
+.factor-fill{height:100%;border-radius:3px;background:#378ADD;transition:width .5s ease}
+.factor-desc{font-size:11px;color:var(--t2);margin-bottom:6px;line-height:1.5}
+.factor-tags{display:flex;flex-wrap:wrap;gap:4px}
+.ftag{font-size:11px;padding:2px 8px;border-radius:20px;background:var(--s2);color:var(--t2);border:1px solid var(--bd)}
+
+/* Doc check */
+.doc-row{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--s2);font-size:12px}
+.doc-row:last-child{border-bottom:none}
+.doc-name{color:var(--t2)}
+.doc-status{display:flex;align-items:center;gap:5px}
+.dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.dot-pass{background:#639922}.dot-warn{background:#EF9F27}.dot-fail{background:#E24B4A}
+.ds-pass{color:var(--green)}.ds-warn{color:var(--amber)}.ds-fail{color:var(--red)}
+
+/* Override */
+.btn-row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{padding:7px 16px;border-radius:var(--radius-sm);font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;border:1px solid var(--bd);background:transparent;color:var(--t2)}
+.btn:hover{background:var(--s2)}
+.btn-primary{background:#1a1a18;color:#fff;border-color:#1a1a18}
+.btn-primary:hover{opacity:.85}
+.btn-danger{border-color:var(--rbd);color:var(--red)}
+.override-textarea{width:100%;padding:9px 10px;border:1px solid var(--bd);border-radius:var(--radius-sm);font-size:12px;color:var(--t);background:var(--s2);font-family:inherit;resize:vertical;min-height:70px;margin:10px 0 8px;outline:none}
+.override-textarea:focus{border-color:#888}
+.msg{font-size:11px;padding:6px 10px;border-radius:var(--radius-sm);margin-top:6px}
+.msg-ok{background:var(--gbg);color:var(--green)}
+.msg-err{background:var(--rbg);color:var(--red)}
+
+/* Empty state */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:200px;color:var(--t3);text-align:center;gap:6px}
+
+/* Loading */
+.spin{display:inline-block;width:12px;height:12px;border:2px solid rgba(0,0,0,.15);border-top-color:#1a1a18;border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:5px}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">iU</div>
+    <div>
+      <div class="logo-title">inVision U — Admissions</div>
+      <div class="logo-sub">AI-assisted candidate review · Human-in-the-loop</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <div class="ai-badge" id="ai-badge">Checking AI...</div>
+    <div style="font-size:11px;color:var(--t3)" id="clock"></div>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Overview</div>
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-num" id="s-total">—</div><div class="stat-lbl">Total</div></div>
+        <div class="stat-card"><div class="stat-num" id="s-admit" style="color:var(--green)">—</div><div class="stat-lbl">Admit</div></div>
+        <div class="stat-card"><div class="stat-num" id="s-waitlist" style="color:var(--amber)">—</div><div class="stat-lbl">Waitlist</div></div>
+        <div class="stat-card"><div class="stat-num" id="s-review" style="color:var(--orange)">—</div><div class="stat-lbl">Review</div></div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Search</div>
+      <input class="search-input" type="text" placeholder="Search by ID..." id="search-input" oninput="filterCandidates()">
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Filter</div>
+      <div class="filter-group">
+        <button class="filter-btn active" onclick="setFilter('all',this)">All candidates <span class="count" id="fc-all">0</span></button>
+        <button class="filter-btn" onclick="setFilter('strong_admit',this)">Strong admit <span class="count" id="fc-strong_admit">0</span></button>
+        <button class="filter-btn" onclick="setFilter('admit',this)">Admit <span class="count" id="fc-admit">0</span></button>
+        <button class="filter-btn" onclick="setFilter('waitlist',this)">Waitlist <span class="count" id="fc-waitlist">0</span></button>
+        <button class="filter-btn" onclick="setFilter('review',this)">Needs review <span class="count" id="fc-review">0</span></button>
+        <button class="filter-btn" onclick="setFilter('decline',this)">Decline <span class="count" id="fc-decline">0</span></button>
+        <button class="filter-btn" onclick="setFilter('risk',this)">High risk flags <span class="count" id="fc-risk">0</span></button>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Demo</div>
+      <button class="filter-btn" onclick="loadDemo()">Load demo candidates</button>
+      <a href="add_candidate.html" style="display:block;width:100%;margin-top:6px;padding:8px 10px;background:#1a1a18;color:#fff;border-radius:6px;font-size:13px;text-align:center;text-decoration:none;font-weight:500">+ Add candidate</a>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div style="display:grid;grid-template-columns:1fr 420px;gap:16px;align-items:start">
+
+      <!-- Candidate list -->
+      <div>
+        <div class="list-header">
+          <div>
+            <div class="list-title" id="list-title">Candidates</div>
+            <div class="list-sub" id="list-sub">Sorted by score · highest first</div>
+          </div>
+          <button class="btn" onclick="refreshList()">Refresh</button>
+        </div>
+        <div id="candidate-list">
+          <div class="empty">
+            <p style="font-size:13px;font-weight:500">No candidates loaded</p>
+            <p style="font-size:12px">Click "Load demo candidates" in the sidebar<br>or POST to /api/candidates/score</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detail panel -->
+      <div id="detail-panel">
+        <div class="empty" style="background:var(--s);border:1px solid var(--bd);border-radius:var(--radius);padding:40px 20px">
+          <p style="font-size:13px;font-weight:500">Select a candidate</p>
+          <p style="font-size:12px">Click any card to see full scoring details</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:8000';
+let allCandidates = [];
+let activeFilter  = 'all';
+let selectedId    = null;
+
+// ── Utils ──────────────────────────────────────────────────────────────
+function scoreColor(v){return v>=75?'#27500A':v>=55?'#633806':'#A32D2D'}
+function barColor(v){return v>=75?'#1D9E75':v>=55?'#EF9F27':'#E24B4A'}
+function recLabel(r){return{strong_admit:'Strong admit',admit:'Admit',waitlist:'Waitlist',review:'Review',decline:'Decline'}[r]||r}
+function pillClass(r){return'pill-'+r}
+function fmt(n){return Math.round(n)}
+
+// ── Clock ──────────────────────────────────────────────────────────────
+function tick(){
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+}
+tick(); setInterval(tick, 1000);
+
+// ── AI status ──────────────────────────────────────────────────────────
+async function checkAIStatus(){
+  try{
+    const r = await fetch(`${API}/api/ai/status`);
+    const d = await r.json();
+    const b = document.getElementById('ai-badge');
+    b.textContent = d.model ? 'Neural model (Mistral-7B)' : 'Rule-based mode';
+    if(d.model) b.className = 'ai-badge neural';
+  }catch(e){
+    document.getElementById('ai-badge').textContent = 'API offline';
+  }
+}
+checkAIStatus();
+
+// ── Load from localStorage (candidates added via add_candidate.html) ──
+function loadFromLocal() {
+  try {
+    return JSON.parse(localStorage.getItem('invision_candidates') || '[]');
+  } catch(e) { return []; }
+}
+
+// ── Load rankings from API ─────────────────────────────────────────────
+async function refreshList(){
+  try{
+    const r = await fetch(`${API}/api/dashboard/rankings?limit=200`);
+    const d = await r.json();
+    const apiCandidates   = d.candidates || [];
+    const localCandidates = loadFromLocal();
+
+    // Merge: API takes priority, local fills gaps
+    const apiIds = new Set(apiCandidates.map(c => c.anonymized_id));
+    const merged = [...apiCandidates, ...localCandidates.filter(c => !apiIds.has(c.anonymized_id))];
+
+    allCandidates = merged;
+    updateSidebar(d.summary || {});
+    renderList();
+  }catch(e){
+    // API offline — load from localStorage only
+    allCandidates = loadFromLocal();
+    updateSidebar({});
+    renderList();
+    console.warn('API offline, showing local candidates only');
+  }
+}
+
+function updateSidebar(summary){
+  document.getElementById('s-total').textContent    = allCandidates.length;
+  document.getElementById('s-admit').textContent    = (summary.strong_admit||0)+(summary.admit||0);
+  document.getElementById('s-waitlist').textContent = summary.waitlist||0;
+  document.getElementById('s-review').textContent   = summary.review||0;
+  ['all','strong_admit','admit','waitlist','review','decline'].forEach(k=>{
+    const el = document.getElementById('fc-'+k);
+    if(el) el.textContent = k==='all' ? allCandidates.length : (summary[k]||0);
+  });
+  const riskCount = allCandidates.filter(c=>c.has_high_risk).length;
+  const fc = document.getElementById('fc-risk');
+  if(fc) fc.textContent = riskCount;
+}
+
+function setFilter(f, btn){
+  activeFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderList();
+}
+
+function filterCandidates(){
+  renderList();
+}
+
+function renderList(){
+  const search = document.getElementById('search-input').value.toLowerCase();
+  let list = allCandidates;
+
+  if(activeFilter === 'risk')   list = list.filter(c => c.has_high_risk);
+  else if(activeFilter !== 'all') list = list.filter(c => c.recommendation === activeFilter);
+  if(search) list = list.filter(c => c.anonymized_id.toLowerCase().includes(search));
+
+  document.getElementById('list-title').textContent = `${list.length} candidate${list.length!==1?'s':''}`;
+
+  const container = document.getElementById('candidate-list');
+  if(!list.length){
+    container.innerHTML = '<div class="empty"><p style="font-size:13px">No candidates match this filter</p></div>';
+    return;
+  }
+
+  container.innerHTML = list.map(c => candidateCard(c)).join('');
+}
+
+function candidateCard(c){
+  const factors = c.factor_scores || [];
+  const barsHtml = factors.filter(f=>f.weight>0).map(f=>`
+    <div class="mini-bar-wrap">
+      <div class="mini-bar-label">${f.factor_name.split(' ')[0]}</div>
+      <div class="mini-track"><div class="mini-fill" style="width:${f.raw_score}%;background:${barColor(f.raw_score)}"></div></div>
+    </div>`).join('');
+
+  const tags = [
+    ...(c.top_strengths||[]).slice(0,2).map(s=>`<span class="ctag">${s}</span>`),
+    ...(c.has_high_risk ? ['<span class="ctag risk-tag">Risk flag</span>'] : []),
+  ].join('');
+
+  return `<div class="candidate-card${selectedId===c.anonymized_id?' selected':''}" onclick="selectCandidate('${c.anonymized_id}')">
+    <div class="cand-row1">
+      <span class="cand-id">#${c.anonymized_id.slice(0,8)}</span>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="rec-pill ${pillClass(c.recommendation)}">${recLabel(c.recommendation)}</span>
+        <span class="cand-score" style="color:${scoreColor(c.total_score)}">${fmt(c.total_score)}</span>
+      </div>
+    </div>
+    <div class="cand-bars">${barsHtml}</div>
+    <div class="cand-tags">${tags}</div>
+  </div>`;
+}
+
+// ── Detail panel ───────────────────────────────────────────────────────
+async function selectCandidate(id){
+  selectedId = id;
+  renderList();
+
+  const panel = document.getElementById('detail-panel');
+  panel.innerHTML = '<div class="empty"><span class="spin"></span> Loading...</div>';
+
+  try{
+    const r = await fetch(`${API}/api/dashboard/candidate/${id}`);
+    if(!r.ok) throw new Error('Not found');
+    const c = await r.json();
+    renderDetail(c);
+  }catch(e){
+    // Fallback: use local data
+    const c = allCandidates.find(x=>x.anonymized_id===id);
+    if(c) renderDetail(c);
+    else panel.innerHTML = '<div class="empty"><p>Could not load candidate</p></div>';
+  }
+}
+
+function renderDetail(c){
+  const factors = (c.factor_scores||[]).filter(f=>f.weight>0);
+  const ai = c.ai_analysis || {};
+  const flags = c.risk_flags || [];
+  const override = c.committee_override;
+
+  const factorsHtml = factors.map(f=>`
+    <div class="factor-item">
+      <div class="factor-top">
+        <div><span class="factor-name">${f.factor_name}</span><span class="factor-wt">weight ${Math.round(f.weight*100)}%</span></div>
+        <div class="factor-nums">
+          <div class="f-raw">${fmt(f.raw_score)}<em>raw</em></div>
+          <div class="f-wtd">${f.weighted_score.toFixed(1)} wtd</div>
+        </div>
+      </div>
+      <div class="factor-bar"><div class="factor-fill" style="width:${f.raw_score}%"></div></div>
+      <div class="factor-desc">${f.explanation||''}</div>
+      <div class="factor-tags">${(f.evidence||[]).map(e=>`<span class="ftag">${e}</span>`).join('')}</div>
+    </div>`).join('');
+
+  // AI criteria scores (from interview analysis)
+  const aiHtml = (ai.motivation_score!=null) ? `
+    <div class="detail-panel" style="margin-top:0">
+      <div class="detail-title">Interview analysis</div>
+      ${['motivation','leadership','creativity'].map(k=>`
+        <div class="factor-item">
+          <div class="factor-top">
+            <div><span class="factor-name" style="text-transform:capitalize">${k}</span></div>
+            <div class="factor-nums">
+              <div class="f-raw">${fmt(ai[k+'_score']||0)}<em>raw</em></div>
+            </div>
+          </div>
+          <div class="factor-bar"><div class="factor-fill" style="width:${ai[k+'_score']||0}%"></div></div>
+        </div>`).join('')}
+      ${(ai.key_evidence||[]).length?`
+        <div style="margin-top:8px">
+          <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--t3);margin-bottom:5px">Key evidence</div>
+          <div class="factor-tags">${(ai.key_evidence||[]).map(e=>`<span class="ftag">${e}</span>`).join('')}</div>
+        </div>`:''}
+      ${(ai.red_flags||[]).length?`
+        <div style="margin-top:8px">
+          <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--red);margin-bottom:5px">Red flags</div>
+          <div class="factor-tags">${(ai.red_flags||[]).map(f=>`<span class="ftag" style="background:var(--rbg);color:var(--red);border-color:var(--rbd)">${f}</span>`).join('')}</div>
+        </div>`:''}
+      ${ai.committee_note?`<div class="narrative-box" style="margin-top:10px">${ai.committee_note}</div>`:''}
+    </div>` : '';
+
+  // Doc check
+  const docCheck = c.doc_check;
+  const docHtml = docCheck ? `
+    <div class="detail-panel">
+      <div class="detail-title">Document check</div>
+      ${(docCheck.items||[]).map(item=>`
+        <div class="doc-row">
+          <span class="doc-name">${item.name}</span>
+          <div class="doc-status">
+            <div class="dot dot-${item.status}"></div>
+            <span class="ds-${item.status}">${item.message}${item.value?' · '+item.value:''}</span>
+          </div>
+        </div>`).join('')}
+    </div>` : '';
+
+  // Override history
+  const overrideHtml = override ? `
+    <div style="background:var(--abg);border-radius:var(--radius-sm);padding:8px 12px;font-size:11px;color:var(--amber);margin-bottom:10px">
+      Overridden by ${override.by}: ${override.from} → ${override.to}<br>
+      Reason: "${override.reason}"
+    </div>` : '';
+
+  document.getElementById('detail-panel').innerHTML = `
+    <div class="detail-panel">
+      <div class="detail-title">Candidate #${c.anonymized_id.slice(0,8)}</div>
+      <div class="overall-row">
+        <div>
+          <div style="font-size:11px;color:var(--t3);margin-bottom:3px">Overall score</div>
+          <div class="big-score" style="color:${scoreColor(c.total_score)}">${fmt(c.total_score)}</div>
+          <div style="font-size:11px;color:var(--t3);margin-top:2px">/100</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:11px;color:var(--t3);margin-bottom:5px">AI recommendation</div>
+          <span class="rec-pill ${pillClass(c.recommendation)}">${recLabel(c.recommendation)}</span>
+          ${c.has_high_risk?'<div style="font-size:11px;color:var(--red);margin-top:4px">High risk flag</div>':''}
+        </div>
+      </div>
+
+      ${c.narrative_summary?`<div class="narrative-box">${c.narrative_summary}</div>`:''}
+
+      <div class="detail-title">Factor scores</div>
+      ${factorsHtml}
+    </div>
+
+    ${aiHtml}
+    ${docHtml}
+
+    <div class="detail-panel">
+      <div class="detail-title">Committee decision</div>
+      ${overrideHtml}
+      <div style="font-size:12px;color:var(--t2);margin-bottom:10px">
+        AI recommends: <strong>${recLabel(c.recommendation)}</strong>.
+        Override requires a written reason — logged to audit trail.
+      </div>
+      <div id="override-form-${c.anonymized_id}">
+        <textarea class="override-textarea" id="ov-reason-${c.anonymized_id}" placeholder="Reason for override (required)..."></textarea>
+        <div class="btn-row">
+          <button class="btn" onclick="doOverride('${c.anonymized_id}','admit')">Admit</button>
+          <button class="btn" onclick="doOverride('${c.anonymized_id}','waitlist')">Waitlist</button>
+          <button class="btn" onclick="doOverride('${c.anonymized_id}','review')">Review</button>
+          <button class="btn btn-primary" onclick="doOverride('${c.anonymized_id}','strong_admit')">Strong admit</button>
+          <button class="btn btn-danger" onclick="doOverride('${c.anonymized_id}','decline')">Decline</button>
+        </div>
+        <div id="ov-msg-${c.anonymized_id}"></div>
+      </div>
+    </div>
+
+    <div style="font-size:10px;color:var(--t3);padding:4px 0">
+      Scored ${c.scored_at||''} · Pipeline v${c.pipeline_version||'1.0.0'} ·
+      Bias check: ${c.bias_check_passed?'passed':'review needed'}
+    </div>`;
+}
+
+async function doOverride(id, rec){
+  const reason = document.getElementById('ov-reason-'+id)?.value?.trim();
+  const msgEl  = document.getElementById('ov-msg-'+id);
+  if(!reason){
+    msgEl.innerHTML = '<div class="msg msg-err">Please enter a reason before overriding.</div>';
+    return;
+  }
+
+  try{
+    const r = await fetch(`${API}/api/dashboard/override`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        anonymized_id:      id,
+        new_recommendation: rec,
+        reviewer_id:        'committee-'+Math.random().toString(36).slice(2,6),
+        reason:             reason,
+      })
+    });
+    if(!r.ok) throw new Error(await r.text());
+    const d = await r.json();
+    msgEl.innerHTML = `<div class="msg msg-ok">Override logged: ${d.message}</div>`;
+    // Update local copy
+    const c = allCandidates.find(x=>x.anonymized_id===id);
+    if(c){ c.recommendation = rec; renderList(); }
+    await refreshList();
+  }catch(e){
+    // Demo mode — no API
+    msgEl.innerHTML = `<div class="msg msg-ok">Override logged (demo): ${recLabel(rec)} · Reason recorded.</div>`;
+    const c = allCandidates.find(x=>x.anonymized_id===id);
+    if(c){ c.recommendation = rec; renderList(); }
+  }
+}
+
+// ── Demo data ──────────────────────────────────────────────────────────
+function loadDemo(){
+  allCandidates = [
+    {
+      anonymized_id:'a3f9b2c1d5e6f7a8', total_score:91.2, recommendation:'strong_admit',
+      has_high_risk:false, scored_at:'2025-04-01', pipeline_version:'1.0.0',
+      bias_check_passed:true,
+      top_strengths:['Траектория роста','Лидерство'],
+      narrative_summary:'First-generation student from a rural school who founded a free tutoring program (120 students, zero funding). Hardship Index 1.5× applied. Strong upward GPA trajectory. Clear give-more-than-take leadership pattern.',
+      factor_scores:[
+        {factor_name:'Траектория роста',weight:.4,raw_score:95,weighted_score:38.0,explanation:'Rural school, first-generation. Hardship Index 1.5× applied.',evidence:['Rural Title I school','First-generation student','Top 5% local cohort']},
+        {factor_name:'Лидерство',weight:.1,raw_score:92,weighted_score:9.2,explanation:'Founded and scaled a community project independently.',evidence:['Founded tutoring program','Grew to 120 students','Zero institutional funding']},
+        {factor_name:'Эссе / Видео',weight:.3,raw_score:94,weighted_score:28.2,explanation:'Strong personal voice, no AI markers. Concrete story with numbers.',evidence:['Burstiness: 0.87','No GPT markers','Specific evidence present']},
+        {factor_name:'Академика',weight:.2,raw_score:82,weighted_score:16.4,explanation:'Strong GPA given school context, all available courses taken.',evidence:['GPA: 3.7/4.0','Math Olympiad regional','IELTS: 6.5']},
+      ],
+      ai_analysis:{motivation_score:89,leadership_score:94,creativity_score:78,overall_score:87,burstiness:.87,ttr:.72,status:'likely_human',marker_count:0,key_evidence:['tutoring program','120 students','zero funding'],red_flags:[],committee_note:'Strong response with specific evidence of leadership initiative.',source:'rule_based'},
+      risk_flags:[],
+    },
+    {
+      anonymized_id:'b7c2d4e1f9a3b5c6', total_score:74.5, recommendation:'admit',
+      has_high_risk:false, scored_at:'2025-04-01', pipeline_version:'1.0.0',
+      bias_check_passed:true,
+      top_strengths:['Эссе / Видео','Академика'],
+      narrative_summary:'Urban public school graduate with strong academic record. Research experience at regional level. Interview shows genuine motivation tied to specific community problem.',
+      factor_scores:[
+        {factor_name:'Траектория роста',weight:.4,raw_score:68,weighted_score:27.2,explanation:'Urban public school, not first-generation. Moderate Hardship Index.',evidence:['Urban public school','GPA trending up']},
+        {factor_name:'Лидерство',weight:.1,raw_score:72,weighted_score:7.2,explanation:'Led research team, some concrete evidence.',evidence:['Led team of 4','Regional research award']},
+        {factor_name:'Эссе / Видео',weight:.3,raw_score:80,weighted_score:24.0,explanation:'Genuine personal motivation, minor AI phrases detected.',evidence:['Specific community problem','Personal story','2 GPT markers']},
+        {factor_name:'Академика',weight:.2,raw_score:81,weighted_score:16.2,explanation:'Strong GPA, IELTS well above threshold.',evidence:['GPA: 3.8/4.0','IELTS: 7.0','Science olympiad']},
+      ],
+      ai_analysis:{motivation_score:78,leadership_score:72,creativity_score:70,overall_score:74,burstiness:.61,ttr:.65,status:'likely_human',marker_count:2,key_evidence:['led research team','regional award'],red_flags:[],committee_note:'Solid response with genuine motivation.',source:'rule_based'},
+      risk_flags:[],
+    },
+    {
+      anonymized_id:'c1e5f8a2b4d7e9f0', total_score:58.3, recommendation:'waitlist',
+      has_high_risk:false, scored_at:'2025-04-01', pipeline_version:'1.0.0',
+      bias_check_passed:true,
+      top_strengths:['Академика'],
+      narrative_summary:'Specialized school graduate with good GPA but interview lacks specific personal motivation. Leadership claims are abstract without concrete examples.',
+      factor_scores:[
+        {factor_name:'Траектория роста',weight:.4,raw_score:55,weighted_score:22.0,explanation:'Specialized school, limited Hardship Index.',evidence:['Specialized school','Average cohort rank']},
+        {factor_name:'Лидерство',weight:.1,raw_score:42,weighted_score:4.2,explanation:'Abstract leadership claims without concrete examples.',evidence:['No specific numbers','No founded initiatives']},
+        {factor_name:'Эссе / Видео',weight:.3,raw_score:52,weighted_score:15.6,explanation:'Generic motivation language, 4 GPT markers detected.',evidence:['4 GPT markers','Generic phrases','Needs review']},
+        {factor_name:'Академика',weight:.2,raw_score:83,weighted_score:16.6,explanation:'Strong GPA but limited extracurriculars.',evidence:['GPA: 3.9/4.0','IELTS: 6.5']},
+      ],
+      ai_analysis:{motivation_score:48,leadership_score:40,creativity_score:52,overall_score:47,burstiness:.42,ttr:.58,status:'review',marker_count:4,key_evidence:[],red_flags:['Generic motivation','Leadership claim without examples'],committee_note:'Moderate response. Consider follow-up on motivation.',source:'rule_based'},
+      risk_flags:[],
+    },
+    {
+      anonymized_id:'d9b3c7e2f1a4d6b8', total_score:38.1, recommendation:'review',
+      has_high_risk:true, scored_at:'2025-04-01', pipeline_version:'1.0.0',
+      bias_check_passed:true,
+      top_strengths:['Академика'],
+      narrative_summary:'High GPA candidate but interview shows strong AI-generation markers (8 GPT phrases, low burstiness). Leadership section consists entirely of generic claims. Recommend personal follow-up interview.',
+      factor_scores:[
+        {factor_name:'Траектория роста',weight:.4,raw_score:35,weighted_score:14.0,explanation:'Elite school, minimal Hardship Index. High starting advantage.',evidence:['Private elite school','Competitive cohort']},
+        {factor_name:'Лидерство',weight:.1,raw_score:22,weighted_score:2.2,explanation:'Only abstract leadership claims, no concrete examples.',evidence:['No numbers','No initiatives','Generic phrases']},
+        {factor_name:'Эссе / Видео',weight:.3,raw_score:28,weighted_score:8.4,explanation:'High probability of AI-generated text. 8 GPT markers detected.',evidence:['8 GPT markers','Low burstiness: 0.31','Likely AI-generated']},
+        {factor_name:'Академика',weight:.2,raw_score:88,weighted_score:17.6,explanation:'Excellent GPA but context is elite school with full resources.',evidence:['GPA: 4.0/4.0','IELTS: 8.0']},
+      ],
+      ai_analysis:{motivation_score:32,leadership_score:24,creativity_score:30,overall_score:29,burstiness:.31,ttr:.48,status:'likely_ai',marker_count:8,key_evidence:[],red_flags:['High probability AI-generated text','8 generic AI phrases','No specific details'],committee_note:'Weak response. Likely AI-generated. Recommend personal interview.',source:'rule_based'},
+      risk_flags:[{code:'AI_TEXT',severity:'high',description:'High probability of AI-generated interview response.',recommendation:'Schedule follow-up interview before decision.'}],
+    },
+  ];
+
+  updateSidebar({
+    strong_admit: allCandidates.filter(c=>c.recommendation==='strong_admit').length,
+    admit:        allCandidates.filter(c=>c.recommendation==='admit').length,
+    waitlist:     allCandidates.filter(c=>c.recommendation==='waitlist').length,
+    review:       allCandidates.filter(c=>c.recommendation==='review').length,
+    decline:      allCandidates.filter(c=>c.recommendation==='decline').length,
+  });
+  renderList();
+}
+
+// Auto-load on startup
+refreshList().then(()=>{ if(!allCandidates.length) loadDemo(); });
+</script>
+</body>
+</html>
