@@ -370,18 +370,6 @@ invision_v7/
 
 ---
 
-## Retraining the Model
-
-The training pipeline is self-contained and does not require any external data sources beyond the included answer files.
-
-```bash
-# Step 1: generate training data from the answer files (~10 seconds)
-python step1_prepare_video.py
-
-# Step 2: fine-tune Mistral-7B using LoRA via Unsloth (~2 hours on RTX 4060 8GB)
-python step2_train.py
-```
-
 ## Known Issues
 
 ### Ollama model crashes with 500 error
