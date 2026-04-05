@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Вход — inVision U</title>
+  <link rel="stylesheet" href="/portal/theme.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="header">
+      <a class="brand" href="/"><span class="brand-badge"></span><span class="brand-text">inVision U</span></a>
+      <nav class="nav-actions">
+        <a class="btn-ghost" href="/">Главная</a>
+        <a class="btn-secondary" href="/portal/register.html">Регистрация</a>
+      </nav>
+    </header>
+  </div>
+
+  <main class="auth-shell">
+    <section class="panel auth-card">
+      <span class="eyebrow"><span class="dot"></span> Unified access</span>
+      <h1 class="auth-title">Вход</h1>
+      <p class="auth-sub">Введи почту и пароль — система сама определит, это комиссия или абитуриент.</p>
+
+      <form id="loginForm">
+        <div class="field">
+          <label for="email">Почта</label>
+          <input class="input" id="email" type="email" required>
+        </div>
+        <div class="field">
+          <label for="password">Пароль</label>
+          <div class="password-wrap">
+            <input class="input" id="password" type="password" required>
+            <button class="eye-btn" type="button" id="togglePassword" aria-label="Показать пароль">&#128065;</button>
+          </div>
+        </div>
+        <button id="submitBtn" class="btn" style="width:100%" type="submit">Войти</button>
+      </form>
+      <div class="msg" id="msg"></div>
+      <div class="footer-note">Нет аккаунта? <a href="/portal/register.html">Зарегистрироваться как абитуриент</a>.</div>
+    </section>
+  </main>
+<script>
+const form=document.getElementById('loginForm'), msg=document.getElementById('msg'), submitBtn=document.getElementById('submitBtn');
+const password=document.getElementById('password');
+document.getElementById('togglePassword').addEventListener('click',()=>{ password.type=password.type==='password'?'text':'password'; });
+form.addEventListener('submit', async (e)=>{
+  e.preventDefault(); msg.className='msg'; msg.textContent=''; submitBtn.disabled=true; submitBtn.textContent='Вход...';
+  try{
+    const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email.value.trim(),password:password.value,role:'auto'})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok){msg.className='msg error'; msg.textContent=d.detail||'Не удалось войти'; return;}
+    localStorage.setItem('current_user',JSON.stringify(d.user));
+    localStorage.setItem(d.user.role==='admin'?'admin_user':'applicant_user',JSON.stringify(d.user));
+    window.location.href=d.user.role==='admin'?'/portal/admin_dashboard.html':'/portal/applicant_dashboard.html';
+  }catch(err){msg.className='msg error'; msg.textContent='Ошибка сети. Проверь, что сервер запущен.'}
+  finally{submitBtn.disabled=false; submitBtn.textContent='Войти';}
+});
+</script>
+</body>
+</html>

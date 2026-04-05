@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Комиссия — inVision U</title>
+  <link rel="stylesheet" href="/portal/theme.css">
+</head>
+<body>
+<div class="shell">
+  <header class="header">
+    <a class="brand" href="/"><span class="brand-badge"></span><span class="brand-text">inVision U</span></a>
+    <div class="nav-actions">
+      <span class="footer-note" id="adminWelcome"></span>
+      <button id="logoutBtn" class="btn" type="button">Выйти</button>
+    </div>
+  </header>
+
+  <section class="panel pad-lg">
+    <div class="dashboard-top">
+      <div>
+        <span class="eyebrow"><span class="dot"></span> Admissions dashboard</span>
+        <h1 class="dashboard-title">Кабинет комиссии</h1>
+      </div>
+      <div class="toolbar-right">
+        <input class="input" id="searchInput" placeholder="Поиск по ФИО / почте" style="min-width:220px">
+        <select class="input" id="filterStatus" style="min-width:180px">
+          <option value="">Все статусы</option>
+          <option value="submitted">Подано</option>
+          <option value="ai_reviewed">Проверено</option>
+          <option value="review">Доп. проверка</option>
+          <option value="waitlist">Лист ожидания</option>
+          <option value="case_assigned">Кейс назначен</option>
+          <option value="case_submitted">Кейс отправлен</option>
+          <option value="under_case_review">Кейс проверяется</option>
+          <option value="admit">Зачислен</option>
+          <option value="decline">Отклонён</option>
+        </select>
+        <select class="input" id="exportDecision" style="min-width:180px">
+          <option value="">Экспорт: все</option>
+          <option value="admit">admit</option>
+          <option value="waitlist">waitlist</option>
+          <option value="review">review</option>
+          <option value="decline">decline</option>
+        </select>
+        <button class="btn-secondary" id="reloadBtn" type="button">Обновить</button>
+        <button class="btn-secondary" id="exportBtn" type="button">Excel</button>
+      </div>
+    </div>
+    <div class="kpi-row" id="kpis" style="margin-top:18px"></div>
+  </section>
+
+  <section class="dashboard-grid">
+    <aside class="stack">
+      <section class="panel pad-lg">
+        <h2 class="section-title">Заявки</h2>
+        <div id="applications" class="app-list"></div>
+      </section>
+    </aside>
+    <main class="stack">
+      <section class="panel pad-lg" id="detailCard">
+        <div id="emptyState" class="muted">Выбери заявку слева.</div>
+        <div id="detailBody" style="display:none"></div>
+      </section>
+    </main>
+  </section>
+</div>
+
+<div class="modal" id="previewModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <b id="modalTitle">Предпросмотр файла</b>
+      <button class="btn-secondary" type="button" id="closeModalBtn">Закрыть</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+const admin = JSON.parse(localStorage.getItem('current_user') || localStorage.getItem('admin_user') || 'null');
+if (!admin || admin.role !== 'admin') location.href = '/portal/login.html';
+localStorage.setItem('current_user', JSON.stringify(admin));
+localStorage.setItem('admin_user', JSON.stringify(admin));
+
+const $ = id => document.getElementById(id);
+$('adminWelcome').textContent = `${admin.full_name} · ${admin.email}`;
+
+$('logoutBtn').addEventListener('click', () => {
+  localStorage.removeItem('current_user');
+  localStorage.removeItem('applicant_user');
+  localStorage.removeItem('admin_user');
+  location.href = '/portal/login.html';
+});
+
+$('exportBtn').addEventListener('click', () => {
+  const q = $('exportDecision').value ? ('?decision=' + encodeURIComponent($('exportDecision').value)) : '';
+  window.open('/api/admin/export.xlsx' + q, '_blank');
+});
+
+$('reloadBtn').addEventListener('click', () => loadApps());
+$('filterStatus').addEventListener('change', () => loadApps());
+$('searchInput').addEventListener('input', () => loadApps());
+
+
+function esc(s) {
+  return (s ?? '').toString().replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
+}
+
+function fileViewer(url, contentType) {
+  contentType = (contentType || '').toLowerCase();
+  if (contentType.includes('pdf')) return `<iframe src="${url}"></iframe>`;
+  if (contentType.startsWith('video/')) return `<video controls src="${url}"></video>`;
+  if (contentType.startsWith('audio/')) return `<audio controls src="${url}"></audio>`;
+  if (contentType.startsWith('image/')) return `<img src="${url}" alt="preview">`;
+  return `<iframe src="${url}"></iframe>`;
+}
+
+function openPreview(title, url, contentType) {
+  $('modalTitle').textContent = title || 'Предпросмотр';
+  $('modalBody').innerHTML = fileViewer(url, contentType);
+  $('previewModal').classList.add('open');
+}
+$('closeModalBtn').addEventListener('click', () => { $('previewModal').classList.remove('open'); $('modalBody').innerHTML = ''; });
+$('previewModal').addEventListener('click', e => {
+  if (e.target.id === 'previewModal') { $('previewModal').classList.remove('open'); $('modalBody').innerHTML = ''; }
+});
+
+let currentId = null, cache = [];
+
+function renderKpis(summary, total) {
+  const items = [
+    ['Всего', total],
+    ['Проверено', summary.ai_reviewed || 0],
+    ['Доп. проверка', summary.review || 0],
+    ['Кейс отправлен', summary.case_submitted || 0],
+    ['Зачислен', summary.admit || 0],
+    ['Отклонён', summary.decline || 0],
+  ];
+  $('kpis').innerHTML = items.map(([l, v]) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value">${v}</div></div>`).join('');
+}
+
+function renderList(apps) {
+  $('applications').innerHTML = apps.length
+    ? apps.map(a => `
+        <div class="app-item ${currentId === a.id ? 'active' : ''}" data-id="${a.id}">
+          <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+            <div><b>${esc(a.full_name)}</b><div class="footer-note">${esc(a.email)}</div></div>
+            <span class="pill">${esc(a.status)}</span>
+          </div>
+          <div class="footer-note">Оценка: ${esc((a.ai_review || {}).total_score || '—')} · Кейс: ${a.case_submission ? 'отправлен' : a.case_task ? 'назначен' : '—'}</div>
+        </div>`).join('')
+    : '<div class="muted">Нет заявок.</div>';
+  document.querySelectorAll('.app-item').forEach(el => el.addEventListener('click', () => openApp(el.dataset.id)));
+}
+
+async function loadApps() {
+  const q = $('filterStatus').value ? ('?status=' + encodeURIComponent($('filterStatus').value)) : '';
+  const r = await fetch('/api/admin/applications' + q);
+  const d = await r.json();
+  cache = d.applications || [];
+  renderKpis(d.summary || {}, d.total || 0);
+  const search = ($('searchInput').value || '').trim().toLowerCase();
+  const filtered = search
+    ? cache.filter(a => (a.full_name || '').toLowerCase().includes(search) || (a.email || '').toLowerCase().includes(search))
+    : cache;
+  renderList(filtered);
+  if (currentId && filtered.some(a => a.id === currentId)) await openApp(currentId);
+}
+
+async function postJson(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.detail || 'Request failed');
+  return d;
+}
+
+function fileCard(appId, key, f) {
+  return `<div class="file-card">
+    <div><b>${esc(f.filename)}</b></div>
+    <div class="footer-note">${esc(key)}</div>
+    <div class="actions-row">
+      <button class="btn-secondary preview-btn" type="button" data-title="${esc(f.filename)}" data-url="/api/files/${appId}/${key}" data-type="${esc(f.content_type || '')}">Открыть</button>
+      <a class="btn-ghost" target="_blank" href="/api/files/${appId}/${key}">Новая вкладка</a>
+    </div>
+  </div>`;
+}
+
+async function openApp(id) {
+  currentId = id;
+  document.querySelectorAll('.app-item').forEach(el => el.classList.toggle('active', el.dataset.id === id));
+  const r = await fetch('/api/admin/applications/' + id);
+  const app = await r.json();
+  $('emptyState').style.display = 'none';
+  $('detailBody').style.display = 'block';
+
+  const files = Object.entries(app.files || {}).map(([key, f]) => fileCard(app.id, key, f)).join('');
+  const caseFiles = Object.entries((app.case_submission || {}).files || {}).map(([key, f]) => fileCard(app.id, key, f)).join('');
+  const ai = app.ai_review || {};
+  const caseTask = app.case_task || {};
+  const caseSub = app.case_submission || {};
+  const caseReview = app.case_ai_review || {};
+  const finalDecision = app.final_committee_decision || {};
+
+  // Кнопка "Назначить кейс" доступна только после решения review или waitlist
+  const canGenerateCase = ['review', 'waitlist'].includes(app.status) && !!app.ai_review;
+  const canEvaluateCase = !!app.case_task && !!app.case_submission;
+
+  $('detailBody').innerHTML = `
+    <div class="stack">
+      <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
+        <div>
+          <h2 class="section-title">${esc(app.full_name)}</h2>
+          <div class="muted">${esc(app.email)} · ${esc(app.phone || '')}</div>
+        </div>
+        <span class="pill">${esc(app.status_label || app.status)}</span>
+      </div>
+
+      <div class="actions-row">
+        <button class="btn-secondary" id="transcribeBtn" type="button">Транскрипция видео</button>
+        <button class="btn-secondary" id="aiReviewBtn" type="button">Запустить проверку</button>
+        <button class="btn-secondary" id="genCaseBtn" type="button" ${canGenerateCase ? '' : 'disabled'}>Назначить кейс</button>
+        <button class="btn-secondary" id="evalCaseBtn" type="button" ${canEvaluateCase ? '' : 'disabled'}>Оценить ответ на кейс</button>
+      </div>
+      <div id="actionMsg" class="msg"></div>
+
+      <div class="panel pad-md">
+        <b>Эссе</b>
+        <div class="text-block" style="margin-top:10px">${esc(app.essay_text || '')}</div>
+      </div>
+
+      <div>
+        <b>Первичные файлы</b>
+        <div class="files-grid">${files || '<div class="muted">Нет файлов.</div>'}</div>
+      </div>
+
+      <div class="panel pad-md">
+        <b>Транскрипция видео</b>
+        <div class="transcript-box" style="margin-top:10px">${esc(((app.video_transcript || {}).text) || 'Транскрипция ещё не получена')}</div>
+      </div>
+
+      <div class="panel pad-md">
+        <b>Результат проверки заявки</b>
+        ${ai.total_score ? `
+          <div class="demo-box" style="margin-top:10px">
+            <div><b>Рекомендация:</b> ${esc(ai.recommendation)}</div>
+            <div><b>Оценка:</b> ${esc(ai.total_score)}</div>
+            <div class="footer-note" style="margin-top:6px">${esc(ai.summary || '')}</div>
+          </div>
+          <div class="files-grid" style="grid-template-columns:1fr 1fr;margin-top:12px">
+            <div class="factor">
+              <b>Эссе</b>
+              <div class="footer-note">Итог: ${esc((ai.essay_review || {}).overall_score || '—')}</div>
+              <div class="footer-note">Мотивация: ${esc((ai.essay_review || {}).motivation_score || '—')}</div>
+              <div class="footer-note">Лидерство: ${esc((ai.essay_review || {}).leadership_score || '—')}</div>
+              <div class="footer-note">Креативность: ${esc((ai.essay_review || {}).creativity_score || '—')}</div>
+              <div class="footer-note" style="margin-top:4px">${esc((ai.essay_review || {}).summary || '')}</div>
+            </div>
+            <div class="factor">
+              <b>Видео</b>
+              <div class="footer-note">Итог: ${esc((ai.video_review || {}).overall_score || '—')}</div>
+              <div class="footer-note">Мотивация: ${esc((ai.video_review || {}).motivation_score || '—')}</div>
+              <div class="footer-note">Лидерство: ${esc((ai.video_review || {}).leadership_score || '—')}</div>
+              <div class="footer-note">Креативность: ${esc((ai.video_review || {}).creativity_score || '—')}</div>
+              <div class="footer-note" style="margin-top:4px">${esc((ai.video_review || {}).summary || '')}</div>
+            </div>
+          </div>
+          ${(ai.risk_flags || []).length ? `<div style="margin-top:10px">${ai.risk_flags.map(f => `<div class="risk">${esc(f)}</div>`).join('')}</div>` : ''}
+        ` : '<div class="muted" style="margin-top:10px">Проверка ещё не запущена.</div>'}
+      </div>
+
+      <div class="panel pad-md">
+        <b>Решение комиссии (первичное)</b>
+        <div class="form-grid" style="margin-top:12px">
+          <div class="field">
+            <label for="decision">Статус</label>
+            <select class="input" id="decision">
+              <option value="admit">Зачислить (admit)</option>
+              <option value="waitlist">Лист ожидания (waitlist)</option>
+              <option value="review">Доп. проверка (review)</option>
+              <option value="decline">Отклонить (decline)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="decision_note">Комментарий</label>
+            <input class="input" id="decision_note" value="${esc((app.committee_decision || {}).note || '')}">
+          </div>
+        </div>
+        <button class="btn" id="decisionBtn" type="button">Сохранить первичное решение</button>
+        ${app.committee_decision ? `<div class="demo-box" style="margin-top:10px"><b>Текущее:</b> ${esc(app.committee_decision.decision)} — ${esc(app.committee_decision.note || '')}</div>` : ''}
+      </div>
+
+      <div class="panel pad-md">
+        <b>Дополнительное задание (кейс)</b>
+        ${caseTask.title ? `
+          <div class="demo-box" style="margin-top:10px">
+            <div><b>${esc(caseTask.title)}</b></div>
+            <div class="footer-note">${esc(caseTask.purpose || '')}</div>
+          </div>
+          <div class="text-block" style="margin-top:10px"><b>Описание (видит кандидат):</b>\n${esc(caseTask.scenario || '')}</div>
+          <div class="text-block"><b>Ограничения:</b>\n${(caseTask.constraints || []).map(x => '• ' + x).join('\n')}</div>
+          <div class="text-block"><b>Инструкции:</b>\n${(caseTask.candidate_instructions || []).map(x => '• ' + x).join('\n')}</div>
+          <div class="text-block"><b>Рубрика:</b><br>${(caseTask.rubric || []).map(r => `<div class="footer-note" style="margin-top:4px">• <b>${esc(r.criterion)}</b> (${esc(r.weight)}%): ${esc(r.description)}</div>`).join('')}</div>
+        ` : '<div class="muted" style="margin-top:10px">Кейс не назначен. Доступно после перевода в статус "review" или "waitlist".</div>'}
+      </div>
+
+      <div class="panel pad-md">
+        <b>Ответ кандидата на кейс</b>
+        ${caseSub.submitted_at ? `
+          <div class="demo-box" style="margin-top:10px">Получено: ${new Date(caseSub.submitted_at).toLocaleString()}</div>
+          <div class="text-block" style="margin-top:10px">${esc(caseSub.answer_text || '')}</div>
+          <div class="files-grid" style="margin-top:10px">${caseFiles || ''}</div>
+        ` : '<div class="muted" style="margin-top:10px">Ответ ещё не получен.</div>'}
+      </div>
+
+      <div class="panel pad-md">
+        <b>Оценка ответа на кейс</b>
+        ${caseReview.overall_score ? `
+          <div class="demo-box" style="margin-top:10px">
+            <div><b>Рекомендация:</b> ${esc(caseReview.recommendation)}</div>
+            <div><b>Оценка:</b> ${esc(caseReview.overall_score)}</div>
+            <div><b>Верификация:</b> ${esc(caseReview.claim_verification || '—')}</div>
+            <div class="footer-note" style="margin-top:4px">${esc(caseReview.summary || '')}</div>
+          </div>
+          <div class="stack" style="margin-top:10px">
+            ${(caseReview.scores || []).map(s => `<div class="factor"><b>${esc(s.criterion)}</b><div class="footer-note">Оценка: ${esc(s.score)} / Вес: ${esc(s.weight)}%</div><div class="footer-note">${esc(s.justification || '')}</div></div>`).join('')}
+            ${(caseReview.red_flags || []).map(f => `<div class="risk">${esc(f)}</div>`).join('')}
+          </div>
+        ` : '<div class="muted" style="margin-top:10px">Оценка ещё не проводилась.</div>'}
+      </div>
+
+      <div class="panel pad-md">
+        <b>Финальное решение комиссии</b>
+        <div class="form-grid" style="margin-top:12px">
+          <div class="field">
+            <label for="final_decision">Статус</label>
+            <select class="input" id="final_decision">
+              <option value="admit">Зачислить (admit)</option>
+              <option value="waitlist">Лист ожидания (waitlist)</option>
+              <option value="review">Доп. проверка (review)</option>
+              <option value="decline">Отклонить (decline)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="final_decision_note">Комментарий</label>
+            <input class="input" id="final_decision_note" value="${esc(finalDecision.note || '')}">
+          </div>
+        </div>
+        <button class="btn" id="finalDecisionBtn" type="button">Сохранить финальное решение</button>
+        ${finalDecision.decision ? `<div class="demo-box" style="margin-top:10px"><b>Текущее:</b> ${esc(finalDecision.decision)} — ${esc(finalDecision.note || '')}</div>` : ''}
+      </div>
+
+      <div class="panel pad-md">
+        <b>История статусов</b>
+        <div class="stack" style="margin-top:12px">
+          ${(app.status_history || []).map(item => `
+            <div class="timeline-item">
+              <div class="timeline-dot"></div>
+              <div>
+                <div><b>${esc(item.label || item.status)}</b></div>
+                <div class="footer-note">${esc(item.note || '')}</div>
+                <div class="footer-note">${new Date(item.at).toLocaleString()}</div>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+
+  $('decision').value = (app.committee_decision || {}).decision || 'review';
+  $('final_decision').value = finalDecision.decision || 'admit';
+
+  document.querySelectorAll('.preview-btn').forEach(btn =>
+    btn.addEventListener('click', () => openPreview(btn.dataset.title, btn.dataset.url, btn.dataset.type))
+  );
+
+  $('transcribeBtn').onclick = () => runAction(() => postJson('/api/admin/applications/' + app.id + '/transcribe'), 'Транскрипция получена.');
+  $('aiReviewBtn').onclick = () => runAction(() => postJson('/api/admin/applications/' + app.id + '/ai-review'), 'Проверка выполнена.');
+  $('genCaseBtn').onclick = () => runAction(() => postJson('/api/admin/applications/' + app.id + '/generate-case'), 'Кейс назначен.');
+  $('evalCaseBtn').onclick = () => runAction(() => postJson('/api/admin/applications/' + app.id + '/evaluate-case'), 'Ответ оценён.');
+  $('decisionBtn').onclick = () => runAction(() => postJson('/api/admin/applications/' + app.id + '/decision', {
+    decision: $('decision').value,
+    reviewer_id: admin.email,
+    note: $('decision_note').value || 'Committee decision',
+  }), 'Первичное решение сохранено.');
+  $('finalDecisionBtn').onclick = () => runAction(() => postJson('/api/admin/applications/' + app.id + '/final-decision', {
+    decision: $('final_decision').value,
+    reviewer_id: admin.email,
+    note: $('final_decision_note').value || 'Final decision',
+  }), 'Финальное решение сохранено.');
+}
+
+async function runAction(fn, okText) {
+  const msg = $('actionMsg');
+  msg.className = 'msg';
+  msg.textContent = 'Выполнение...';
+  try {
+    await fn();
+    msg.className = 'msg ok';
+    msg.textContent = okText;
+    await loadApps();
+  } catch (err) {
+    msg.className = 'msg error';
+    msg.textContent = err.message || 'Ошибка';
+  }
+}
+
+loadApps();
+</script>
+</body>
+</html>

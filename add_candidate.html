@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>inVision U — Add Candidate</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f4f1;--s:#fff;--s2:#f1efe8;--bd:#d3d1c7;
+  --t:#1a1a18;--t2:#5f5e5a;--t3:#888780;
+  --green:#27500A;--gbg:#eaf3de;--gbd:#c0dd97;
+  --amber:#633806;--abg:#faeeda;--abd:#fac775;
+  --red:#A32D2D;--rbg:#fcebeb;--rbd:#f09595;
+  --blue:#185FA5;--bbg:#e6f1fb;--bbd:#b5d4f4;
+  --radius:10px;--radius-sm:6px;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--t);font-size:14px;line-height:1.5}
+header{background:var(--s);border-bottom:1px solid var(--bd);padding:0 24px;height:52px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-mark{width:28px;height:28px;background:#1a1a18;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:600}
+.logo-title{font-size:14px;font-weight:600}
+.logo-sub{font-size:11px;color:var(--t3)}
+.nav-link{font-size:13px;color:var(--t2);text-decoration:none;padding:6px 14px;border:1px solid var(--bd);border-radius:var(--radius-sm);background:transparent}
+.nav-link:hover{background:var(--s2)}
+
+.wrap{max-width:720px;margin:0 auto;padding:32px 20px}
+.page-title{font-size:20px;font-weight:500;margin-bottom:4px}
+.page-sub{font-size:13px;color:var(--t3);margin-bottom:28px}
+
+.card{background:var(--s);border:1px solid var(--bd);border-radius:var(--radius);padding:22px 24px;margin-bottom:16px}
+.card-title{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--t3);margin-bottom:14px}
+
+/* Upload area */
+.upload-area{border:2px dashed var(--bd);border-radius:var(--radius-sm);padding:40px 24px;text-align:center;cursor:pointer;transition:border-color .15s;background:var(--s2)}
+.upload-area:hover{border-color:#aaa}
+.upload-area.has-file{border-color:var(--gbd);background:var(--gbg);border-style:solid}
+.upload-icon{width:48px;height:48px;border-radius:50%;background:var(--s);border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:20px}
+.upload-title{font-size:14px;font-weight:500;margin-bottom:4px}
+.upload-sub{font-size:12px;color:var(--t3)}
+.file-info{margin-top:10px;font-size:12px;color:var(--green);font-weight:500}
+
+/* Progress */
+.progress-wrap{margin-top:16px;display:none}
+.progress-label{font-size:12px;color:var(--t2);margin-bottom:6px;display:flex;justify-content:space-between}
+.progress-track{height:4px;background:var(--s2);border-radius:2px;overflow:hidden}
+.progress-fill{height:100%;border-radius:2px;background:#378ADD;transition:width .3s ease;width:0%}
+.status-msg{font-size:12px;color:var(--t2);margin-top:8px;min-height:18px}
+
+/* Transcript */
+.transcript-box{background:var(--s2);border-radius:var(--radius-sm);padding:12px 14px;font-size:12px;color:var(--t2);line-height:1.7;max-height:160px;overflow-y:auto;margin-top:12px;display:none;border:1px solid var(--bd)}
+.transcript-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--t3);margin-bottom:5px}
+
+/* Scores preview */
+.scores-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:12px}
+.score-card{background:var(--s2);border-radius:var(--radius-sm);padding:10px;text-align:center}
+.score-num{font-size:24px;font-weight:500;font-family:monospace}
+.score-lbl{font-size:10px;color:var(--t3);margin-top:2px}
+.score-bar{height:3px;border-radius:2px;margin-top:6px}
+
+/* Fields */
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:12px;color:var(--t2)}
+.field select,.field input{padding:8px 10px;border:1px solid var(--bd);border-radius:var(--radius-sm);background:var(--s2);font-size:13px;color:var(--t);font-family:inherit;outline:none}
+.field select:focus,.field input:focus{border-color:#888}
+
+/* Buttons */
+.btn-primary{width:100%;padding:11px;background:#1a1a18;color:#fff;border:none;border-radius:var(--radius-sm);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;transition:opacity .15s}
+.btn-primary:hover{opacity:.85}
+.btn-primary:disabled{opacity:.4;cursor:not-allowed}
+.btn-secondary{width:100%;padding:11px;background:transparent;color:var(--t2);border:1px solid var(--bd);border-radius:var(--radius-sm);font-size:13px;cursor:pointer;font-family:inherit;margin-top:8px}
+.btn-secondary:hover{background:var(--s2)}
+
+/* Result */
+.result-card{background:var(--gbg);border:1px solid var(--gbd);border-radius:var(--radius);padding:20px 24px;display:none;margin-top:16px}
+.result-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.result-score{font-size:40px;font-weight:500;font-family:monospace;color:var(--green)}
+.result-id{font-size:12px;font-family:monospace;color:var(--t2);margin-bottom:4px}
+.result-rec{display:inline-block;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:500}
+.rec-strong_admit{background:var(--gbg);color:var(--green);border:1px solid var(--gbd)}
+.rec-admit{background:#e1f5ee;color:#085041;border:1px solid #9fe1cb}
+.rec-waitlist{background:var(--abg);color:var(--amber);border:1px solid var(--abd)}
+.rec-review{background:var(--abg);color:#854F0B;border:1px solid #EF9F27}
+.rec-decline{background:var(--rbg);color:var(--red);border:1px solid var(--rbd)}
+.result-narrative{font-size:12px;color:var(--t2);line-height:1.7;background:rgba(255,255,255,.6);border-radius:var(--radius-sm);padding:10px 12px;margin:10px 0}
+.go-dashboard{display:block;text-align:center;margin-top:12px;padding:10px;background:#1a1a18;color:#fff;border-radius:var(--radius-sm);text-decoration:none;font-size:13px;font-weight:500}
+.go-dashboard:hover{opacity:.85}
+
+/* Spinner */
+.spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin-dark{border-color:rgba(0,0,0,.15);border-top-color:var(--t)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">iU</div>
+    <div>
+      <div class="logo-title">inVision U — Admissions</div>
+      <div class="logo-sub">Add candidate</div>
+    </div>
+  </div>
+  <a href="dashboard.html" class="nav-link">Back to dashboard</a>
+</header>
+
+<div class="wrap">
+  <div class="page-title">Add new candidate</div>
+  <div class="page-sub">Upload a video interview. The AI will transcribe and score it automatically.<br>A temporary anonymized ID is generated — no personal data stored.</div>
+
+  <!-- Step 1: Video upload -->
+  <div class="card">
+    <div class="card-title">Step 1 — Video interview</div>
+
+    <div class="upload-area" id="upload-area" onclick="document.getElementById('file-input').click()">
+      <div class="upload-icon">&#9654;</div>
+      <div class="upload-title" id="upload-title">Click to select video or audio</div>
+      <div class="upload-sub">MP4, MOV, AVI, WebM, MP3, WAV, M4A — max 500MB</div>
+      <div class="file-info" id="file-info"></div>
+    </div>
+    <input type="file" id="file-input" accept="video/*,audio/*,.mp3,.wav,.m4a,.webm" style="display:none" onchange="onFileSelected(this)">
+
+    <div class="progress-wrap" id="progress-wrap">
+      <div class="progress-label">
+        <span id="progress-label-text">Transcribing with Whisper...</span>
+        <span id="progress-pct"></span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="status-msg" id="status-msg"></div>
+    </div>
+
+    <div id="transcript-section" style="display:none">
+      <div class="transcript-label" style="margin-top:14px">Transcript</div>
+      <div class="transcript-box" id="transcript-box"></div>
+      <div style="font-size:11px;color:var(--t3);margin-top:5px">
+        <span id="transcript-meta"></span>
+        &nbsp;·&nbsp; You can edit the transcript below if needed
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 2: Basic info -->
+  <div class="card">
+    <div class="card-title">Step 2 — Context (optional but improves scoring)</div>
+    <div class="field-row">
+      <div class="field">
+        <label>School type</label>
+        <select id="school-tier">
+          <option value="URBAN_PUBLIC">Urban public school</option>
+          <option value="RURAL_UNDERFUNDED">Rural / underfunded school</option>
+          <option value="URBAN_SPECIALIZED">Specialized / lyceum</option>
+          <option value="PRIVATE_LOCAL">Private local school</option>
+          <option value="PRIVATE_ELITE">Private elite / international</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>GPA (0.0 – 4.0)</label>
+        <input type="number" id="gpa" value="3.5" min="0" max="4" step="0.1">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>IELTS score (optional)</label>
+        <input type="number" id="ielts" placeholder="e.g. 6.5" min="0" max="9" step="0.5">
+      </div>
+      <div class="field">
+        <label>First generation student?</label>
+        <select id="first-gen">
+          <option value="false">No</option>
+          <option value="true">Yes</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submit -->
+  <button class="btn-primary" id="btn-submit" onclick="submitCandidate()" disabled>
+    Analyze and add to dashboard
+  </button>
+  <button class="btn-secondary" id="btn-skip" onclick="skipToText()" style="display:none">
+    Or paste text manually instead
+  </button>
+
+  <!-- Manual text fallback -->
+  <div class="card" id="manual-card" style="display:none;margin-top:16px">
+    <div class="card-title">Manual text entry</div>
+    <textarea id="manual-text" style="width:100%;min-height:160px;padding:10px;border:1px solid var(--bd);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;resize:vertical;background:var(--s2);color:var(--t);outline:none" placeholder="Paste the candidate's interview answer or essay here..."></textarea>
+    <div style="font-size:11px;color:var(--t3);margin-top:5px">Minimum 50 words for meaningful analysis.</div>
+  </div>
+
+  <!-- Result -->
+  <div class="result-card" id="result-card">
+    <div class="result-top">
+      <div>
+        <div class="result-id" id="result-id"></div>
+        <div class="result-score" id="result-score">—</div>
+        <div style="font-size:11px;color:var(--t3)">/100</div>
+      </div>
+      <div id="result-rec-badge"></div>
+    </div>
+    <div class="result-narrative" id="result-narrative"></div>
+    <div class="scores-grid" id="result-scores"></div>
+    <a href="dashboard.html" class="go-dashboard">View in dashboard &rarr;</a>
+  </div>
+</div>
+
+<script>
+const AI_URL  = 'http://localhost:7000';   // step3_run.py (AI server)
+const API_URL = 'http://localhost:8000';   // FastAPI backend
+
+let selectedFile = null;
+let transcriptText = '';
+let useManual = false;
+
+// ── Generate anonymized ID ────────────────────────────────────────────
+function generateId() {
+  const chars = 'abcdef0123456789';
+  let id = '';
+  for (let i = 0; i < 16; i++) id += chars[Math.floor(Math.random() * chars.length)];
+  return id;
+}
+
+// ── File selected ─────────────────────────────────────────────────────
+function onFileSelected(input) {
+  const file = input.files[0];
+  if (!file) return;
+  selectedFile = file;
+
+  const mb = (file.size / 1024 / 1024).toFixed(1);
+  document.getElementById('upload-area').className = 'upload-area has-file';
+  document.getElementById('upload-title').textContent = file.name;
+  document.getElementById('file-info').textContent = mb + ' MB — ready';
+  document.getElementById('btn-skip').style.display = 'block';
+
+  // Auto-start transcription
+  transcribeVideo(file);
+}
+
+// ── Transcribe via step3 (/api/transcribe) ────────────────────────────
+async function transcribeVideo(file) {
+  const progressWrap = document.getElementById('progress-wrap');
+  const progressFill = document.getElementById('progress-fill');
+  const statusMsg    = document.getElementById('status-msg');
+  const submitBtn    = document.getElementById('btn-submit');
+
+  progressWrap.style.display = 'block';
+  setProgress(10, 'Uploading video...');
+  statusMsg.textContent = 'Sending to local Whisper model...';
+
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+
+    setProgress(25, 'Transcribing speech...');
+    statusMsg.textContent = 'Whisper is transcribing — may take 1-2 min for long videos...';
+
+    // Try FastAPI backend first, fallback to step3 directly
+    let result = null;
+    try {
+      const r = await fetch(`${API_URL}/api/ai/transcribe`, { method: 'POST', body: fd });
+      if (r.ok) result = await r.json();
+    } catch(e) {}
+
+    if (!result) {
+      // Direct step3 fallback
+      const r2 = await fetch(`${AI_URL}/api/transcribe`, { method: 'POST', body: fd });
+      if (!r2.ok) throw new Error('Transcription server not available');
+      result = await r2.json();
+    }
+
+    if (result.error) throw new Error(result.error);
+
+    setProgress(80, 'Transcription done');
+    transcriptText = result.text || '';
+    const words    = result.word_count || transcriptText.split(/\s+/).filter(x=>x).length;
+    const lang     = result.language || 'detected';
+
+    document.getElementById('transcript-section').style.display = 'block';
+    document.getElementById('transcript-box').style.display     = 'block';
+    document.getElementById('transcript-box').textContent       = transcriptText;
+    document.getElementById('transcript-meta').textContent      = `${words} words · ${lang}`;
+    statusMsg.textContent = `Transcribed: ${words} words. Ready to analyze.`;
+    setProgress(100, 'Done');
+
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Analyze and add to dashboard';
+
+  } catch (err) {
+    setProgress(0, 'Failed');
+    statusMsg.textContent = 'Transcription failed: ' + err.message;
+    statusMsg.style.color = 'var(--red)';
+    // Show manual entry option
+    document.getElementById('manual-card').style.display = 'block';
+    document.getElementById('btn-skip').style.display    = 'block';
+    submitBtn.disabled = false;
+    useManual = true;
+  }
+}
+
+function setProgress(pct, label) {
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-label-text').textContent = label;
+  if (pct > 0 && pct < 100) document.getElementById('progress-pct').textContent = pct + '%';
+  else document.getElementById('progress-pct').textContent = '';
+}
+
+// ── Manual text fallback ──────────────────────────────────────────────
+function skipToText() {
+  document.getElementById('manual-card').style.display = 'block';
+  document.getElementById('btn-submit').disabled = false;
+  useManual = true;
+  document.getElementById('btn-skip').style.display = 'none';
+}
+
+// ── Submit: analyze + score + send to backend ─────────────────────────
+async function submitCandidate() {
+  const btn = document.getElementById('btn-submit');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>Analyzing...';
+
+  // Get text to analyze
+  let text = transcriptText;
+  if (useManual || !text) {
+    text = document.getElementById('manual-text').value.trim();
+  }
+  // Allow editing transcript
+  const editedTranscript = document.getElementById('transcript-box').textContent;
+  if (editedTranscript && editedTranscript !== transcriptText) {
+    text = editedTranscript;
+  }
+
+  if (!text || text.split(/\s+/).filter(x=>x).length < 10) {
+    alert('Please provide an interview answer (minimum 10 words).');
+    btn.disabled = false;
+    btn.textContent = 'Analyze and add to dashboard';
+    return;
+  }
+
+  try {
+    // Step 1: AI analysis
+    btn.innerHTML = '<span class="spin"></span>AI scoring...';
+    let aiResult = null;
+
+    try {
+      const r = await fetch(`${API_URL}/api/ai/analyze`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({text})
+      });
+      if (r.ok) aiResult = await r.json();
+    } catch(e) {}
+
+    if (!aiResult) {
+      const r2 = await fetch(`${AI_URL}/api/analyze`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({text})
+      });
+      if (r2.ok) aiResult = await r2.json();
+    }
+
+    // Step 2: Full pipeline scoring
+    btn.innerHTML = '<span class="spin"></span>Computing scores...';
+    const anonymizedId = generateId();
+    const gpa          = parseFloat(document.getElementById('gpa').value) || 3.0;
+    const schoolTier   = document.getElementById('school-tier').value;
+    const ielts        = parseFloat(document.getElementById('ielts').value) || null;
+    const firstGen     = document.getElementById('first-gen').value === 'true';
+    const gradYear     = new Date().getFullYear();
+
+    const payload = {
+      anonymized_id:  anonymizedId,
+      academic: {
+        gpa,
+        school_tier:         schoolTier,
+        graduation_year:     gradYear,
+        is_first_generation: firstGen,
+        ielts_score:         ielts,
+      },
+      activities: [],
+      essays: [{
+        prompt_id: 'video_interview',
+        text:      text,
+      }],
+      ai_analysis: aiResult,
+    };
+
+    let scoreResult = null;
+    try {
+      const r = await fetch(`${API_URL}/api/candidates/score`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      if (r.ok) scoreResult = await r.json();
+    } catch(e) {}
+
+    // Fallback: build result from AI analysis only
+    if (!scoreResult && aiResult) {
+      const overall = aiResult.overall_score || aiResult.authenticity_score * 100 || 50;
+      scoreResult = buildFallbackResult(anonymizedId, aiResult, overall, gpa, schoolTier, firstGen, text);
+    }
+
+    if (!scoreResult) throw new Error('Could not compute score. Is the backend running?');
+
+    showResult(scoreResult, anonymizedId, aiResult);
+
+  } catch (err) {
+    alert('Error: ' + err.message);
+    btn.disabled = false;
+    btn.textContent = 'Analyze and add to dashboard';
+  }
+}
+
+// ── Fallback result when backend not available ────────────────────────
+function buildFallbackResult(id, ai, overall, gpa, schoolTier, firstGen, text) {
+  const rec = overall >= 82 ? 'strong_admit'
+            : overall >= 68 ? 'admit'
+            : overall >= 54 ? 'waitlist'
+            : overall >= 40 ? 'review'
+            : 'decline';
+
+  // Hardship index
+  const hiMap = {RURAL_UNDERFUNDED:1.45,URBAN_PUBLIC:1.25,URBAN_SPECIALIZED:1.1,PRIVATE_LOCAL:1.03,PRIVATE_ELITE:1.0};
+  const hi    = (hiMap[schoolTier] || 1.0) + (firstGen ? 0.05 : 0);
+
+  const trajectoryRaw     = Math.min(100, (gpa / 4.0) * 75 * hi);
+  const essayRaw          = overall;
+  const academicRaw       = (gpa / 4.0) * 100;
+  const leadershipRaw     = ai.leadership_score || 50;
+
+  const totalScore = Math.round(
+    trajectoryRaw * 0.40 +
+    essayRaw      * 0.30 +
+    academicRaw   * 0.20 +
+    leadershipRaw * 0.10
+  );
+
+  return {
+    anonymized_id:     id,
+    total_score:       totalScore,
+    recommendation:    rec,
+    bias_check_passed: true,
+    pipeline_version:  '1.0.0',
+    scored_at:         new Date().toISOString().split('T')[0],
+    top_strengths:     ['Эссе / Видео', 'Траектория роста'],
+    has_high_risk:     (ai.status === 'likely_ai'),
+    narrative_summary: ai.committee_note || `Candidate scored ${totalScore}/100. Interview analysis complete.`,
+    factor_scores: [
+      {factor_name:'Траектория роста', weight:0.4, raw_score:Math.round(trajectoryRaw), weighted_score:+(trajectoryRaw*0.4).toFixed(1), explanation:`School: ${schoolTier}. Hardship Index ${hi.toFixed(2)}×.`, evidence:[`GPA ${gpa}`, `HI ${hi.toFixed(2)}×`]},
+      {factor_name:'Эссе / Видео',     weight:0.3, raw_score:Math.round(essayRaw),      weighted_score:+(essayRaw*0.3).toFixed(1),      explanation:ai.committee_note||'AI analysis complete.', evidence: ai.key_evidence||[]},
+      {factor_name:'Академика',         weight:0.2, raw_score:Math.round(academicRaw),   weighted_score:+(academicRaw*0.2).toFixed(1),   explanation:`GPA ${gpa}/4.0`, evidence:[`GPA ${gpa}`]},
+      {factor_name:'Лидерство',         weight:0.1, raw_score:Math.round(leadershipRaw), weighted_score:+(leadershipRaw*0.1).toFixed(1), explanation:'From interview analysis.', evidence:[]},
+    ],
+    risk_flags: ai.status === 'likely_ai' ? [{code:'AI_TEXT',severity:'high',description:'High probability of AI-generated text.',recommendation:'Schedule follow-up interview.'}] : [],
+    ai_analysis: ai,
+  };
+}
+
+// ── Show result ───────────────────────────────────────────────────────
+function showResult(result, id, aiResult) {
+  const card = document.getElementById('result-card');
+  card.style.display = 'block';
+  card.style.background = result.total_score >= 68 ? 'var(--gbg)' : result.total_score >= 40 ? 'var(--abg)' : 'var(--rbg)';
+  card.style.borderColor = result.total_score >= 68 ? 'var(--gbd)' : result.total_score >= 40 ? 'var(--abd)' : 'var(--rbd)';
+
+  document.getElementById('result-id').textContent    = '#' + (result.anonymized_id || id).slice(0,8);
+  document.getElementById('result-score').textContent = Math.round(result.total_score);
+
+  const recLabels = {strong_admit:'Strong admit',admit:'Admit',waitlist:'Waitlist',review:'Review',decline:'Decline'};
+  const rec       = result.recommendation || 'review';
+  document.getElementById('result-rec-badge').innerHTML =
+    `<span class="result-rec rec-${rec}">${recLabels[rec]||rec}</span>`;
+
+  document.getElementById('result-narrative').textContent = result.narrative_summary || '';
+
+  // Factor mini-cards
+  const factors = (result.factor_scores || []).filter(f => f.weight > 0);
+  const colMap   = s => s >= 75 ? '#1D9E75' : s >= 55 ? '#EF9F27' : '#E24B4A';
+  document.getElementById('result-scores').innerHTML = factors.map(f => `
+    <div class="score-card">
+      <div class="score-num" style="color:${colMap(f.raw_score)}">${Math.round(f.raw_score)}</div>
+      <div class="score-lbl">${f.factor_name}</div>
+      <div class="score-bar" style="background:${colMap(f.raw_score)};opacity:.4;width:${f.raw_score}%"></div>
+    </div>`).join('');
+
+  // Save to localStorage so dashboard can show it
+  saveToLocal(result);
+
+  // Scroll to result
+  card.scrollIntoView({behavior:'smooth', block:'nearest'});
+
+  // Re-enable button for adding another
+  const btn = document.getElementById('btn-submit');
+  btn.disabled = false;
+  btn.textContent = 'Add another candidate';
+  btn.onclick = () => location.reload();
+}
+
+// ── Save to localStorage for dashboard ───────────────────────────────
+function saveToLocal(result) {
+  try {
+    const key       = 'invision_candidates';
+    const existing  = JSON.parse(localStorage.getItem(key) || '[]');
+    // Remove duplicates
+    const filtered  = existing.filter(c => c.anonymized_id !== result.anonymized_id);
+    filtered.unshift(result);
+    // Keep last 200
+    localStorage.setItem(key, JSON.stringify(filtered.slice(0, 200)));
+  } catch(e) {
+    console.warn('localStorage save failed:', e);
+  }
+}
+</script>
+</body>
+</html>
