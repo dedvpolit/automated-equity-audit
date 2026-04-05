@@ -47,7 +47,6 @@ ollama create invision-eval -f Modelfile
 - [API Reference](#api-reference)
 - [Project Structure](#project-structure)
 - [Environment Variables](#environment-variables)
-- [Retraining the Model](#retraining-the-model)
 - [Known Issues](#known-issues)
 - [Privacy and Ethics](#privacy-and-ethics)
 
@@ -382,17 +381,6 @@ python step1_prepare_video.py
 # Step 2: fine-tune Mistral-7B using LoRA via Unsloth (~2 hours on RTX 4060 8GB)
 python step2_train.py
 ```
-
-**Training requirements:** NVIDIA GPU with at least 8GB VRAM. The base model (`unsloth/mistral-7b-instruct-v0.3-bnb-4bit`) is downloaded automatically on first run (~4GB).
-
-After training completes, export the model to GGUF format, place it in the project root as `invision_eval.gguf`, and re-run:
-```bash
-ollama create invision-eval -f Modelfile
-```
-
-Restart the server to load the new model.
-
----
 
 ## Known Issues
 
